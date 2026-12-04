@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -175,6 +176,9 @@ public class LauncherActivity extends Activity
         eh.setGravity(Gravity.CENTER);
         eh.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
         mEmpty.addView(eh);
+        Button downloadBtn = Ui.flatButton(this, getString(R.string.download_game));
+        downloadBtn.setOnClickListener(v -> downloadGame());
+        mEmpty.addView(downloadBtn);
         Button addBtn = Ui.flatButton(this, getString(R.string.add_game));
         addBtn.setOnClickListener(v -> showAddDialog());
         mEmpty.addView(addBtn);
@@ -197,6 +201,7 @@ public class LauncherActivity extends Activity
         mDrawer.addHeader(getString(R.string.app_name), getString(R.string.drawer_subtitle));
         mDrawer.addItem(R.drawable.ic_play, getString(R.string.games), this::refresh);
         mDrawer.addSection(getString(R.string.add_games));
+        mDrawer.addItem(R.drawable.ic_archive, getString(R.string.download_game), this::downloadGame);
         if (Build.VERSION.SDK_INT >= 21)
             mDrawer.addItem(R.drawable.ic_folder, getString(R.string.import_folder_saf), this::pickFolder);
         mDrawer.addItem(R.drawable.ic_zip_import, getString(R.string.import_zip), this::pickZip);
@@ -328,6 +333,8 @@ public class LauncherActivity extends Activity
     {
         List<String> labels = new ArrayList<>();
         final List<Runnable> actions = new ArrayList<>();
+        labels.add(getString(R.string.download_game));
+        actions.add(this::downloadGame);
         if (Build.VERSION.SDK_INT >= 21) {
             labels.add(getString(R.string.import_folder_saf));
             actions.add(this::pickFolder);
@@ -474,12 +481,17 @@ public class LauncherActivity extends Activity
             name = "game.zip";
         if (name.toLowerCase().endsWith(".zip"))
             name = name.substring(0, name.length() - 4);
-        final File dest = AppPaths.uniqueChild(AppPaths.games(this), AppPaths.sanitizeName(name));
         final long total = querySize(zipUri);
+        importArchive(name, total, () -> getContentResolver().openInputStream(zipUri));
+    }
 
+    /** Shared by the SAF ZIP picker and the one tap download. */
+    private void importArchive(String name, final long total, ZipUtil.InputStreamFactory source)
+    {
+        final File dest = AppPaths.uniqueChild(AppPaths.games(this), AppPaths.sanitizeName(name));
         runImport(getString(R.string.extracting, name), dest, (ops) -> {
             final long[] last = {0};
-            ZipUtil.extract(() -> getContentResolver().openInputStream(zipUri), dest, new ZipUtil.Listener() {
+            ZipUtil.extract(source, dest, new ZipUtil.Listener() {
                 @Override public void onEntry(String entry, long bytes) {
                     long now = System.currentTimeMillis();
                     if (now - last[0] > 120) {
@@ -491,6 +503,85 @@ public class LauncherActivity extends Activity
                 @Override public boolean isCancelled() { return ops.isCancelled(); }
             });
         });
+    }
+
+    // ------------------------------------------------------------ Download
+
+    /**
+     * The one tap install: downloads the published game archive into the cache
+     * and imports it exactly like a picked ZIP, so a player never has to touch
+     * a file manager, the all-files permission or the SAF picker.
+     */
+    private void downloadGame()
+    {
+        final String url = GameDownloader.url(this);
+        Ui.dialog(this)
+            .setTitle(R.string.download_game)
+            .setMessage(getString(R.string.download_game_help) + "\n\n" + url)
+            .setPositiveButton(R.string.download_game, (d, w) -> startDownload(url))
+            .setNeutralButton(R.string.download_game_url, (d, w) ->
+                Ui.askText(this, getString(R.string.download_game_url), url, "https://…", text -> {
+                    GameDownloader.setUrl(this, text);
+                    startDownload(text);
+                }))
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    private void startDownload(final String url)
+    {
+        final File cache = new File(getCacheDir(), "game-download.zip");
+        if (cache.isFile() && !cache.delete())
+            Log.w("mkxpz-launcher", "Cannot remove " + cache.getAbsolutePath());
+
+        final Ui.Progress[] holder = new Ui.Progress[1];
+        final boolean[] cancelled = {false};
+        holder[0] = new Ui.Progress(this, getString(R.string.downloading, GameDownloader.archiveName(url)),
+            () -> cancelled[0] = true);
+        holder[0].show();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        new Thread(() -> {
+            String error = null;
+            try {
+                GameDownloader.download(url, cache, new GameDownloader.Listener() {
+                    private long last;
+
+                    @Override public void progress(long done, long total) {
+                        long now = System.currentTimeMillis();
+                        if (now - last > 150) {
+                            last = now;
+                            runOnUiThread(() -> holder[0].update(GameDownloader.archiveName(url), done, total, 0, 0));
+                        }
+                    }
+
+                    @Override public boolean isCancelled() { return cancelled[0]; }
+                });
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            final String fError = error;
+            runOnUiThread(() -> {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                holder[0].dismiss();
+                if (cancelled[0]) {
+                    //noinspection ResultOfMethodCallIgnored
+                    cache.delete();
+                    Toast.makeText(this, R.string.download_cancelled, Toast.LENGTH_SHORT).show();
+                } else if (fError != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    cache.delete();
+                    Ui.error(this, getString(R.string.download_failed, fError));
+                } else {
+                    installDownload(cache, GameDownloader.archiveName(url));
+                }
+            });
+        }, "mkxpz-download").start();
+    }
+
+    private void installDownload(File archive, String name)
+    {
+        importArchive(name, archive.length(), () -> new java.io.FileInputStream(archive));
     }
 
     private interface ImportJob

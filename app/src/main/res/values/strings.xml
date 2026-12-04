@@ -36,6 +36,14 @@
     <string name="deleting">Deleting…</string>
     <string name="desktop">Desktop</string>
     <string name="desktop_hint">Tap to go back to the game</string>
+    <string name="download_game">Download the game (one tap)</string>
+    <string name="download_game_help">The game archive is about 2 GB. Keep the app open and connected to Wi-Fi; when the download ends the game is installed into the app storage and shows up in this list. It is the same file as the one on the release page, so a manual ZIP import gives the same result.</string>
+    <string name="download_game_url">Download address</string>
+    <string name="downloading">Downloading %1$s…</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="download_cancelled">Download cancelled</string>
+    <string name="downloaded">Downloaded %1$s</string>
+    <string name="installing_download">Installing the downloaded game…</string>
     <string name="drawer_subtitle">RPG Maker player</string>
     <string name="edit_touch">Edit touch controls</string>
     <string name="empty_folder">Empty folder</string>
