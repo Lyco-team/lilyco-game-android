@@ -2,7 +2,45 @@
   <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" alt="mkxp-z">
 </p>
 
-<h1 align="center">mkxp-z Reworked</h1>
+<h1 align="center">Lilyco Game for Android</h1>
+
+<p align="center">
+mkxp-z Android build with the <b>Lilyco bridge</b> and an in-game <b>trainer</b>:
+unlock every recollection room, edit gold, items, levels, switches and
+variables, teleport, save, and run Ruby inside the running game.<br>
+Fork of <a href="https://github.com/BookerRues9/mkxp-z-android-reworked">mkxp-z-android-reworked</a>
+(itself based on <a href="https://github.com/mkxp-z/mkxp-z">mkxp-z</a>).
+</p>
+
+## What the trainer adds
+
+Open the side drawer in a running game and pick **Trainer**:
+
+| Section | Actions |
+| --- | --- |
+| 回忆/回想 | unlock every recollection room, teleport into it |
+| 资源 | set gold, give items/weapons/armors, heal the party |
+| 开关/变量 | write a switch or a variable |
+| 调试 | open the engine debug scene, evaluate Ruby, save to a slot, read a state report |
+
+Recollection rooms are located the way RPG Maker games usually build them —
+map pages that gate a common event call behind a switch — so the trainer finds
+them in any game, not just one title.
+
+The bridge speaks the same `request.json` / `reply.json` protocol as the
+[lilyco-game](https://github.com/Lyco-team/lilyco-game) desktop dashboard. The
+launcher extracts `app/src/main/assets/bridge/*.rb` next to the game and appends
+them to `preloadScript`; `bootstrap.rb` then loads the rest on the first
+`Input.update`, which works on RGSS1, RGSS2 and RGSS3 alike.
+
+Refresh the scripts after editing them in lilyco-game:
+
+```sh
+tools/sync-bridge.sh ../lilyco-game-portable/engine
+bash build.sh arm64-v8a      # or let GitHub Actions do it: .github/workflows/android.yml
+```
+
+
 
 <p align="center">
 Play <b>RPG Maker XP / VX / VX Ace</b> games (including <b>OneShot from Steam/itch.io</b>)
