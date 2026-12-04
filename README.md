@@ -33,6 +33,24 @@ launcher extracts `app/src/main/assets/bridge/*.rb` next to the game and appends
 them to `preloadScript`; `bootstrap.rb` then loads the rest on the first
 `Input.update`, which works on RGSS1, RGSS2 and RGSS3 alike.
 
+## Installing a game without a file manager
+
+The launcher can fetch the published archive itself, so a phone player never
+copies a folder into `/sdcard/mkxp-z`, grants the all-files permission or picks
+a ZIP through SAF:
+
+1. install the APK,
+2. tap **Download the game (one tap)** on the empty screen, from the `+` menu or
+   from the drawer,
+3. keep the app in the foreground — the archive streams into the app cache and
+   is imported exactly like a picked ZIP, so the game shows up in the list.
+
+The address is editable in the same dialog and remembered in the preferences
+(`game_url`), which keeps a re-hosted archive usable without a new build. The
+download is a plain HTTPS GET that follows the redirect GitHub serves for
+release assets, and the import path is shared with the SAF picker, so both
+routes behave identically.
+
 Refresh the scripts after editing them in lilyco-game:
 
 ```sh
