@@ -646,16 +646,23 @@ public class LauncherActivity extends Activity
         }, "mkxpz-rtp").start();
     }
 
-    private void unpackRtp(File archive, int version)
+    private void unpackRtp(final File archive, int version)
     {
         final File dest = GameDownloader.rtpTarget(this, version);
-        runImport(getString(R.string.extracting, GameDownloader.rtpName(version)), dest, (ops) ->
-            ZipUtil.extract(() -> new java.io.FileInputStream(archive), dest, new ZipUtil.Listener() {
-                @Override public void onEntry(String entry, long bytes) {}
-                @Override public boolean isCancelled() { return ops.isCancelled(); }
-            }));
-        //noinspection ResultOfMethodCallIgnored
-        archive.delete();
+        // The archive is removed inside the job: runImport returns before the
+        // extraction thread has read a single byte, so deleting it here would
+        // hand the extractor a file that no longer exists.
+        runImport(getString(R.string.extracting, GameDownloader.rtpName(version)), dest, (ops) -> {
+            try {
+                ZipUtil.extract(() -> new java.io.FileInputStream(archive), dest, new ZipUtil.Listener() {
+                    @Override public void onEntry(String entry, long bytes) {}
+                    @Override public boolean isCancelled() { return ops.isCancelled(); }
+                });
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                archive.delete();
+            }
+        }, false);
     }
 
     private interface ImportJob
@@ -666,6 +673,18 @@ public class LauncherActivity extends Activity
     private Ui.Progress mProgress;
 
     private void runImport(String title, File dest, ImportJob job)
+    {
+        runImport(title, dest, job, true);
+    }
+
+    /**
+     * Runs an extraction into {@code dest}.
+     *
+     * <p>{@code expectGame} is false for archives that are not games — the
+     * runtime package is one — so finishing one does not ask whether the
+     * player really meant to install something without a {@code Game.ini}.
+     */
+    private void runImport(String title, File dest, ImportJob job, boolean expectGame)
     {
         if (!dest.mkdirs() && !dest.isDirectory()) {
             Ui.error(this, getString(R.string.cannot_create, dest.getAbsolutePath()));
@@ -693,7 +712,8 @@ public class LauncherActivity extends Activity
                 job.run(holder[0]);
                 //noinspection ResultOfMethodCallIgnored
                 marker.delete();
-                flattenSingleSubfolder(dest);
+                if (expectGame)
+                    flattenSingleSubfolder(dest);
             } catch (Exception e) {
                 error = e;
             }
@@ -706,7 +726,7 @@ public class LauncherActivity extends Activity
                     Toast.makeText(this, R.string.cancelled, Toast.LENGTH_SHORT).show();
                 } else if (fError != null) {
                     Ui.error(this, getString(R.string.import_failed, String.valueOf(fError.getMessage())));
-                } else if (GameInfo.detect(dest, GameInfo.Source.INTERNAL) == null) {
+                } else if (expectGame && GameInfo.detect(dest, GameInfo.Source.INTERNAL) == null) {
                     Ui.dialog(this).setTitle(R.string.not_a_game_title)
                         .setMessage(R.string.not_a_game_message)
                         .setPositiveButton(R.string.keep, null)
@@ -716,7 +736,8 @@ public class LauncherActivity extends Activity
                         })
                         .show();
                 } else {
-                    Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, expectGame ? R.string.import_done : R.string.rtp_installed,
+                        Toast.LENGTH_SHORT).show();
                 }
                 refresh();
             });
