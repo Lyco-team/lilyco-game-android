@@ -472,6 +472,10 @@ public final class LocalServer
         JSONObject runtime = new JSONObject();
         try {
             runtime.put("version", 3);
+            // This build embeds mkxp-z and always injects the bridge, so the
+            // backend is fixed here; the desktop side has to ask instead.
+            runtime.put("backend", "mkxp-z");
+            runtime.put("bridged", true);
             runtime.put("engine", "RPG Maker VX Ace");
             runtime.put("library", "RGSS300.dll");
             runtime.put("scripts", "Data/Scripts.rvdata2");
