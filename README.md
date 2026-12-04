@@ -37,6 +37,21 @@ launcher extracts `app/src/main/assets/bridge/*.rb` next to the game and appends
 them to `preloadScript`; `bootstrap.rb` then loads the rest on the first
 `Input.update`, which works on RGSS1, RGSS2 and RGSS3 alike.
 
+## The runtime package
+
+Games reference sounds and pictures from Enterbrain's runtime package and do
+not ship it, because the licence forbids it. Without it a game starts fine and
+then dies the moment it plays a stock sound effect — the first map is usually
+enough.
+
+The launcher notices the missing package before starting a VX Ace game and
+offers to download it (about 130 MB, unpacked into `files/RTP/RPGVXAce`). A
+package already on the device wins over the download, so copying a full
+`RPGVXAce` folder to `/sdcard/mkxp-z/RTP/` also works and needs no network.
+
+Only the files the game actually references are in the published archive, so
+it is 130 MB rather than the 197 MB of a full install.
+
 ## The console on the phone
 
 The drawer also has **Console**, which opens the same dashboard the desktop
