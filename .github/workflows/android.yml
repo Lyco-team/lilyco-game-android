@@ -268,14 +268,24 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: "mkxp-z Android ${{ steps.tag.outputs.tag }}"
+          name: "Lilyco Game Android ${{ steps.tag.outputs.tag }}"
           body: |
-            ## mkxp-z Android ${{ steps.tag.outputs.tag }}
+            ## Lilyco Game Android ${{ steps.tag.outputs.tag }}
 
+            在手机上直接玩 RPG Maker XP / VX / VX Ace 游戏，内置 Lilyco 桥接与修改器。
             Automated build from commit `${{ github.sha }}`.
 
-            * `*-universal-*.apk`: every ABI (recommended if unsure)
-            * `*-arm64-v8a-*`, `*-armeabi-v7a-*`, `*-x86_64-*`, `*-x86-*`: one ABI, smaller
+            * `*-arm64-v8a-*`: 64 位手机/平板，一般装这个
+            * `*-universal-*`: 全部 ABI，不确定时用
+            * `*-armeabi-v7a-*`, `*-x86_64-*`, `*-x86-*`: 单一 ABI，更小
+
+            ### 用法
+            1. 把游戏目录（含 `Game.ini` 与 `Data/`）放到 `/sdcard/mkxp-z/<名字>`
+            2. 打开应用，点列表里的游戏
+            3. 运行中从侧边抽屉打开 **Trainer**：解锁全部回想、改金钱/物品、写开关变量、执行 Ruby、打开调试菜单
+
+            签名密钥与 Lilyco WebView 相同（SHA-256
+            `c6db7c673a582d177ec762a194c9dd213bb980c66dd9a500b65257239d056249`），可覆盖升级。
 
             Android 4.4 (32-bit) / 5.0 (64-bit) to Android 17. 16 KB page devices supported.
 
