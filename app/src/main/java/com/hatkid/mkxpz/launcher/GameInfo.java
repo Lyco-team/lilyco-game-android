@@ -170,7 +170,11 @@ public class GameInfo
         // Strip UTF-8 BOM
         int start = (raw.length >= 3 && (raw[0] & 0xff) == 0xEF && (raw[1] & 0xff) == 0xBB
             && (raw[2] & 0xff) == 0xBF) ? 3 : 0;
-        String[] charsets = {"UTF-8", "Shift_JIS", "windows-1252"};
+        // UTF-8 first, then the two encodings RPG Maker games actually ship
+        // with: Shift_JIS for Japanese releases and GB18030 for the Chinese
+        // translations (a superset of GBK). windows-1252 never fails, so it
+        // stays last as the fallback that always produces something.
+        String[] charsets = {"UTF-8", "Shift_JIS", "GB18030", "windows-1252"};
         for (String cs : charsets) {
             try {
                 java.nio.charset.CharsetDecoder dec = Charset.forName(cs).newDecoder();
