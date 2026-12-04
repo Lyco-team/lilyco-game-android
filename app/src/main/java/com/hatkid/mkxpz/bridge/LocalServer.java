@@ -50,6 +50,8 @@ public final class LocalServer
     private final Context context;
     private final Bridge bridge;
     private final File session;
+    private final File gameRoot;
+    private final File rtpRoot;
     private final String gameName;
     private final String runtime;
     private final String token;
@@ -57,11 +59,14 @@ public final class LocalServer
     private ServerSocket socket;
     private Thread accept;
 
-    public LocalServer(Context context, Bridge bridge, File session, String gameName, String runtime)
+    public LocalServer(Context context, Bridge bridge, File session, File gameRoot, File rtpRoot,
+                       String gameName, String runtime)
     {
         this.context = context.getApplicationContext();
         this.bridge = bridge;
         this.session = session;
+        this.gameRoot = gameRoot;
+        this.rtpRoot = rtpRoot;
         this.gameName = gameName == null ? "Game" : gameName;
         this.runtime = runtime == null ? "" : runtime;
         this.token = newToken();
@@ -308,7 +313,7 @@ public final class LocalServer
         }
 
         if (path.startsWith("/media/")) {
-            media(path.substring("/media/".length()), out);
+            media(decode(path.substring("/media/".length())), out);
             return;
         }
         if (path.equals("/frame.png")) {
@@ -374,6 +379,9 @@ public final class LocalServer
                     return;
                 case "game/engine-api":
                     reply(out, bridge.call("catalog", payload));
+                    return;
+                case "game/gallery":
+                    reply(out, bridge.call("gallery", payload));
                     return;
                 case "game/trainer": {
                     if ("GET".equals(request.method)) {
@@ -652,16 +660,92 @@ public final class LocalServer
         binary(out, mime(name), data);
     }
 
+    /**
+     * Serves a game asset, the way the desktop server does.
+     *
+     * <p>The gallery addresses pictures and audio by their RGSS paths
+     * ({@code Graphics/Pictures/x.jpg}, {@code Audio/BGM/y.ogg}), and a game
+     * that ships without its runtime package prefixes them with {@code rtp/}.
+     * Only the four media folders are reachable, so the console cannot read
+     * {@code Data} or anything above the game folder.
+     */
     private void media(String path, OutputStream out) throws IOException
     {
-        File file = new File(session, ".." + File.separator + "media");
-        // Media is not part of the phone build yet; answer like the desktop
-        // server does for an unknown asset so the page shows its empty state.
-        if (!file.isDirectory()) {
+        File base = gameRoot;
+        String relative = path;
+        if (relative.startsWith("rtp/")) {
+            base = rtpRoot;
+            relative = relative.substring("rtp/".length());
+        }
+        File file = resolveMedia(base, relative);
+        if (file == null) {
+            trace("media miss " + path + " base=" + (base == null ? "null" : base.getAbsolutePath()));
             json(out, 404, "{\"code\":\"not_found\",\"message\":\"No such asset\"}");
             return;
         }
-        json(out, 404, "{\"code\":\"not_found\",\"message\":\"No such asset\"}");
+        long length = file.length();
+        byte[] data = new byte[(int) length];
+        try (InputStream in = new FileInputStream(file)) {
+            int read = 0;
+            while (read < data.length) {
+                int step = in.read(data, read, data.length - read);
+                if (step < 0)
+                    break;
+                read += step;
+            }
+        }
+        binary(out, mediaType(file.getName()), data);
+    }
+
+    private static File resolveMedia(File base, String path) throws IOException
+    {
+        if (base == null)
+            return null;
+        String[] parts = path.split("/");
+        if (parts.length < 2)
+            return null;
+        String section = parts[0];
+        if (!section.equals("Graphics") && !section.equals("Audio") && !section.equals("Movies"))
+            return null;
+        for (String part : parts) {
+            if (part.isEmpty() || part.equals(".") || part.equals(".."))
+                return null;
+        }
+        File root = base.getCanonicalFile();
+        File file = new File(root, path).getCanonicalFile();
+        if (!file.getPath().startsWith(root.getPath() + File.separator))
+            return null;
+        if (!file.isFile())
+            return null;
+        return file;
+    }
+
+    private static String mediaType(String name)
+    {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".bmp")) return "image/bmp";
+        if (lower.endsWith(".ogg")) return "audio/ogg";
+        if (lower.endsWith(".wav")) return "audio/wav";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
+        if (lower.endsWith(".m4a")) return "audio/mp4";
+        if (lower.endsWith(".flac")) return "audio/flac";
+        if (lower.endsWith(".mp4")) return "video/mp4";
+        if (lower.endsWith(".webm")) return "video/webm";
+        return "application/octet-stream";
+    }
+
+    /** Percent-decodes a path segment; names in RPG Maker games are rarely ASCII. */
+    private static String decode(String value)
+    {
+        try {
+            return java.net.URLDecoder.decode(value, "UTF-8");
+        } catch (Exception e) {
+            return value;
+        }
     }
 
     private static String mime(String name)

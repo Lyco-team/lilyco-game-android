@@ -549,7 +549,29 @@ public class MainActivity extends SDLActivity
     {
         int version = mAnalysis == null ? 0 : mAnalysis.optInt("rgssVersion", 0);
         mConsole = com.hatkid.mkxpz.bridge.ConsoleDialog.show(
-            this, AppPaths.runtime(this), mGameTitle, runtimeName(version));
+            this, AppPaths.runtime(this), new File(GAME_PATH), rtpDirectory(version),
+            mGameTitle, runtimeName(version));
+    }
+
+    /**
+     * The runtime package the console serves {@code rtp/} assets from.
+     *
+     * <p>Same lookup order the launch config uses, because a game that ships
+     * without its RTP still references its pictures and the gallery has to be
+     * able to show them.
+     */
+    private File rtpDirectory(int version)
+    {
+        int rv = version > 0 ? version : 1;
+        String name = rv == 3 ? "RPGVXAce" : rv == 2 ? "RPGVX" : "Standard";
+        for (File base : new File[] {new File(AppPaths.traditional(), "RTP"), new File(AppPaths.root(this), "RTP")}) {
+            File d = new File(base, name);
+            if (new File(d, "Graphics").isDirectory())
+                return d;
+            if (new File(base, "Graphics").isDirectory())
+                return base;
+        }
+        return null;
     }
 
     private static String runtimeName(int version)

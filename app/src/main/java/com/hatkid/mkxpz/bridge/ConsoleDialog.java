@@ -30,10 +30,11 @@ public final class ConsoleDialog
     {
     }
 
-    public static Dialog show(Activity activity, File session, String game, String runtime)
+    public static Dialog show(Activity activity, File session, File gameRoot, File rtpRoot,
+                              String game, String runtime)
     {
         Bridge bridge = new Bridge(session);
-        LocalServer server = new LocalServer(activity, bridge, session, game, runtime);
+        LocalServer server = new LocalServer(activity, bridge, session, gameRoot, rtpRoot, game, runtime);
 
         Dialog dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         FrameLayout root = new FrameLayout(activity);
