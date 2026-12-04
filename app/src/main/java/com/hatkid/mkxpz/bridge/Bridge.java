@@ -96,6 +96,93 @@ public final class Bridge
         }
     }
 
+    /**
+     * Like {@link #call} but returns the whole reply, which is what the button
+     * requests answer with (they carry the fresh snapshot in {@code state}
+     * instead of a {@code value}).
+     */
+    public JSONObject callRaw(String key, JSONObject payload) throws BridgeException
+    {
+        String id = UUID.randomUUID().toString();
+        JSONObject request = new JSONObject();
+        try {
+            request.put("id", id);
+            request.put("key", key);
+            request.put("payload", payload == null ? JSONObject.NULL : payload);
+        } catch (Exception e) {
+            throw new BridgeException("cannot build the request: " + e.getMessage());
+        }
+        File file = new File(dir, "request.json");
+        if (file.exists() && !file.delete())
+            throw new BridgeException("the game is busy with another request");
+        File scratch = new File(dir, "request.json." + id + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(scratch)) {
+            out.write(request.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new BridgeException("cannot write the request: " + e.getMessage());
+        }
+        if (!scratch.renameTo(file))
+            throw new BridgeException("cannot hand the request to the game");
+        JSONObject reply = await(id);
+        if (reply.has("error") && !reply.isNull("error")) {
+            String error = reply.optString("error", "");
+            if (!error.isEmpty())
+                throw new BridgeException(error);
+        }
+        return reply;
+    }
+
+    /** Reads the snapshot the game publishes every few frames. */
+    public JSONObject state()
+    {
+        String text = read(new File(dir, "state.json"));
+        if (text.isEmpty())
+            return null;
+        try {
+            return new JSONObject(text);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Sends an already shaped request. The button, name, capture and quit
+     * requests carry their fields at the top level (the Ruby side reads
+     * {@code request['frames']} and {@code request['text']} directly), so they
+     * cannot go through {@link #call}, which nests everything under
+     * {@code payload}.
+     */
+    public JSONObject send(JSONObject request) throws BridgeException
+    {
+        String id = UUID.randomUUID().toString();
+        try {
+            request.put("id", id);
+        } catch (Exception e) {
+            throw new BridgeException("cannot build the request: " + e.getMessage());
+        }
+
+        File file = new File(dir, "request.json");
+        if (file.exists() && !file.delete())
+            throw new BridgeException("the game is busy with another request");
+
+        File scratch = new File(dir, "request.json." + id + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(scratch)) {
+            out.write(request.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new BridgeException("cannot write the request: " + e.getMessage());
+        }
+        if (!scratch.renameTo(file))
+            throw new BridgeException("cannot hand the request to the game");
+
+        JSONObject reply = await(id);
+        if (reply.has("error") && !reply.isNull("error")) {
+            String error = reply.optString("error", "");
+            if (!error.isEmpty())
+                throw new BridgeException(error);
+        }
+        return reply;
+    }
+
     private JSONObject await(String id) throws BridgeException
     {
         File reply = new File(dir, "reply.json");

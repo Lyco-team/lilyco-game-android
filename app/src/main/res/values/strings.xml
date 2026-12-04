@@ -25,6 +25,7 @@
     <string name="conflict_replace">Replace</string>
     <string name="conflict_skip">Skip</string>
     <string name="conflicts_title">%1$d item(s) already exist</string>
+    <string name="console">Console</string>
     <string name="copy">Copy</string>
     <string name="copy_to_internal">Copy to app storage</string>
     <string name="copying">Copying %1$s…</string>

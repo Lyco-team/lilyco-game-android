@@ -77,6 +77,7 @@ public class MainActivity extends SDLActivity
     private TouchOverlay mTouch;
     private String mGameId = "default";
     private JSONObject mAnalysis;
+    private android.app.Dialog mConsole;
     /** File-protocol link to the Ruby bridge inside the game process. */
     private Bridge mBridge;
 
@@ -521,6 +522,7 @@ public class MainActivity extends SDLActivity
                 mBridge = new Bridge(AppPaths.runtime(this));
             TrainerPanel.showWithReport(this, mBridge);
         });
+        mDrawer.addItem(R.drawable.ic_desktop, getString(R.string.console), this::openConsole);
         mDrawer.addItem(R.drawable.ic_file, getString(R.string.export_log), this::exportLog);
         mDrawer.addItem(R.drawable.ic_info, getString(R.string.game_analysis), () -> {
             JSONObject a = mAnalysis != null ? mAnalysis : GameAnalyzer.loadOrAnalyze(this, new File(GAME_PATH), mGameId, false);
@@ -536,6 +538,28 @@ public class MainActivity extends SDLActivity
             startActivity(i);
         });
         mDrawer.addItem(R.drawable.ic_exit, getString(R.string.quit), this::requestQuit);
+    }
+
+    /**
+     * Opens the same dashboard the desktop build serves in a browser. The page
+     * is hosted by {@code LocalServer} inside this process, so it works with no
+     * network and no PC next to the phone.
+     */
+    private void openConsole()
+    {
+        int version = mAnalysis == null ? 0 : mAnalysis.optInt("rgssVersion", 0);
+        mConsole = com.hatkid.mkxpz.bridge.ConsoleDialog.show(
+            this, AppPaths.runtime(this), mGameTitle, runtimeName(version));
+    }
+
+    private static String runtimeName(int version)
+    {
+        switch (version) {
+            case 1: return "RPG Maker XP (RGSS1)";
+            case 2: return "RPG Maker VX (RGSS2)";
+            case 3: return "RPG Maker VX Ace (RGSS3)";
+            default: return "";
+        }
     }
 
     private long mLastBack;
@@ -628,6 +652,10 @@ public class MainActivity extends SDLActivity
     @Override
     protected void onDestroy()
     {
+        if (mConsole != null) {
+            mConsole.dismiss();
+            mConsole = null;
+        }
         if (mBack != null)
             mBack.unregister();
         if (mOneshot != null)

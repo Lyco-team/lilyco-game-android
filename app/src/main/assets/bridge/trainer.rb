@@ -312,8 +312,23 @@ module LilycoGame
       text.length > OUTPUT_LIMIT ? "#{text[0, OUTPUT_LIMIT]}…" : text
     end
 
+    # The stock debug scene paints every switch into a single bitmap, one row
+    # per entry. A long game (BLACK SOULS has 1520 switches) asks the GPU for a
+    # 36480 px tall texture, which phones reject with "Texture dimensions
+    # [456, 36480] exceed hardware capabilities" and then block the whole game
+    # behind a modal error. Refuse up front instead of crashing the engine.
+    DEBUG_ROW_HEIGHT = 24
+    DEBUG_TEXTURE_LIMIT = 4096
+
     def open_debug
       raise ArgumentError, 'this game has no debug scene' unless Object.const_defined?(:Scene_Debug)
+
+      height = switch_total * DEBUG_ROW_HEIGHT
+      if height > DEBUG_TEXTURE_LIMIT
+        raise ArgumentError, format(
+          'this game draws all %d switches in one %d px image, which this GPU cannot hold; ' \
+          'use the flags API or the trainer switches form instead', switch_total, height)
+      end
 
       LilycoCompat.goto(Scene_Debug)
       nil
