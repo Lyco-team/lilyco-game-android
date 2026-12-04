@@ -27,6 +27,8 @@ import com.hatkid.mkxpz.filemanager.FileManagerActivity;
 import com.hatkid.mkxpz.gamepad.Gamepad;
 import com.hatkid.mkxpz.gamepad.GamepadConfig;
 import com.hatkid.mkxpz.analyzer.GameAnalyzer;
+import com.hatkid.mkxpz.bridge.Bridge;
+import com.hatkid.mkxpz.bridge.TrainerPanel;
 import com.hatkid.mkxpz.touch.TouchLayout;
 import com.hatkid.mkxpz.touch.TouchOverlay;
 import com.hatkid.mkxpz.oneshot.OneshotBridge;
@@ -75,6 +77,13 @@ public class MainActivity extends SDLActivity
     private TouchOverlay mTouch;
     private String mGameId = "default";
     private JSONObject mAnalysis;
+    /** File-protocol link to the Ruby bridge inside the game process. */
+    private Bridge mBridge;
+
+    /** Bridge scripts, loaded by bootstrap.rb in this order. */
+    private static final String[] BRIDGE_SCRIPTS = {
+        "compat.rb", "bridge.rb", "semantic.rb", "scene_controls.rb", "trainer.rb", "live.rb",
+    };
 
     // In-game Android menu
     private SideDrawer mDrawer;
@@ -275,6 +284,24 @@ public class MainActivity extends SDLActivity
                 if (script != null)
                     preload.put(script.getAbsolutePath());
             }
+            // Lilyco bridge: semantic control, the trainer and the live feed.
+            // lease.rb has to be first (it owns the session lock) and
+            // bootstrap.rb last (it hooks Input.update once every wrap script
+            // is in place). bootstrap.rb finds its siblings through __dir__,
+            // so no environment variable is needed on Android.
+            File lease = extractAsset("bridge/lease.rb", "lease.rb");
+            if (lease != null)
+                preload.put(lease.getAbsolutePath());
+            for (String name : BRIDGE_SCRIPTS) {
+                File script = extractAsset("bridge/" + name, name);
+                if (script == null)
+                    Log.w(TAG, "Cannot extract the bridge script " + name);
+            }
+            File bootstrap = extractAsset("bridge/bootstrap.rb", "bootstrap.rb");
+            if (bootstrap != null)
+                preload.put(bootstrap.getAbsolutePath());
+            mBridge = new Bridge(AppPaths.runtime(this));
+
             if (preload.length() > 0)
                 conf.put("preloadScript", preload);
 
@@ -488,6 +515,11 @@ public class MainActivity extends SDLActivity
             if (mFpsView != null)
                 mFpsView.setVisibility(sShowFps ? android.view.View.VISIBLE : android.view.View.GONE);
             rebuildDrawer();
+        });
+        mDrawer.addItem(R.drawable.ic_more, "Trainer", () -> {
+            if (mBridge == null)
+                mBridge = new Bridge(AppPaths.runtime(this));
+            TrainerPanel.showWithReport(this, mBridge);
         });
         mDrawer.addItem(R.drawable.ic_file, getString(R.string.export_log), this::exportLog);
         mDrawer.addItem(R.drawable.ic_info, getString(R.string.game_analysis), () -> {
