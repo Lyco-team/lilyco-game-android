@@ -409,10 +409,13 @@ public final class LocalServer
                     json(out, 200, state == null ? "null" : state.toString());
                     return;
                 }
-                case "stop":
-                    bridge.callRaw("quit", null);
+                case "stop": {
+                    JSONObject quit = new JSONObject();
+                    quit.put("key", "quit");
+                    bridge.send(quit);
                     json(out, 200, "null");
                     return;
+                }
                 case "history":
                     json(out, 200, "[]");
                     return;
@@ -445,7 +448,10 @@ public final class LocalServer
         JSONObject request = new JSONObject();
         request.put("key", key);
         request.put("frames", frames);
-        JSONObject reply = bridge.callRaw(key, request);
+        // The button handlers read `frames` from the request itself, so this one
+        // has to go out flat: wrapping it in `payload` gets the request dropped
+        // and the caller only sees a timeout.
+        JSONObject reply = bridge.send(request);
         return reply.optJSONObject("state") == null ? new JSONObject() : reply.getJSONObject("state");
     }
 
@@ -454,14 +460,17 @@ public final class LocalServer
         JSONObject request = new JSONObject();
         request.put("key", "name");
         request.put("text", payload.optString("name", ""));
-        JSONObject reply = bridge.callRaw("name", request);
+        JSONObject reply = bridge.send(request);
         return reply.optJSONObject("state") == null ? new JSONObject() : reply.getJSONObject("state");
     }
 
     private void capture()
     {
         try {
-            bridge.callRaw("capture", null);
+            JSONObject request = new JSONObject();
+            request.put("key", "capture");
+            request.put("frames", 1);
+            bridge.send(request);
         } catch (Exception e) {
             Log.w(TAG, "capture failed: " + e.getMessage());
         }

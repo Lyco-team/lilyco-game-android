@@ -2,6 +2,7 @@ package com.hatkid.mkxpz.launcher;
 
 import android.content.Context;
 
+import com.hatkid.mkxpz.AppPaths;
 import com.hatkid.mkxpz.Prefs;
 
 import java.io.BufferedInputStream;
@@ -31,6 +32,15 @@ public final class GameDownloader
     public static final String DEFAULT_URL =
         "https://github.com/Lyco-team/lilyco-game/releases/download/v0.5.0/BlackSouls2-android.zip";
 
+    /**
+     * The RPG Maker VX Ace runtime package. Games ship without it because
+     * Enterbrain's licence forbids redistributing it with a game, but they
+     * still reference its battle themes and its stock sound effects, so a
+     * game started without it dies on the first missing {@code Audio/SE}.
+     */
+    public static final String RTP_URL =
+        "https://github.com/Lyco-team/lilyco-game-android/releases/download/v0.5.1/RTP-RPGVXAce.zip";
+
     private static final int TIMEOUT_MS = 30000;
     private static final int BUFFER = 256 * 1024;
 
@@ -42,6 +52,55 @@ public final class GameDownloader
         void progress(long done, long total);
 
         boolean isCancelled();
+    }
+
+    /**
+     * Archive holding the runtime package for {@code version}, or null when
+     * this build does not ship one. Only VX Ace is published so far: XP and VX
+     * games are rare enough that nobody has asked, and a wrong package would
+     * silently corrupt a game.
+     */
+    public static String rtpUrl(int version)
+    {
+        return version == 3 ? RTP_URL : null;
+    }
+
+    /** Folder name Enterbrain uses for each RGSS version's runtime package. */
+    public static String rtpName(int version)
+    {
+        switch (version) {
+            case 3: return "RPGVXAce";
+            case 2: return "RPGVX";
+            default: return "Standard";
+        }
+    }
+
+    /**
+     * The runtime package already on the device, or null when it is missing.
+     *
+     * <p>Lookup order matches {@code MainActivity}: shared storage first so a
+     * package the player copied by hand wins, then app storage where the
+     * in-app download puts it.
+     */
+    public static File rtpDir(Context ctx, int version)
+    {
+        String name = rtpName(version);
+        for (File base : new File[] {
+                new File(AppPaths.traditional(), "RTP"),
+                new File(AppPaths.root(ctx), "RTP")}) {
+            File d = new File(base, name);
+            if (new File(d, "Graphics").isDirectory())
+                return d;
+            if (new File(base, "Graphics").isDirectory())
+                return base;
+        }
+        return null;
+    }
+
+    /** Where the in-app download unpacks the runtime package. */
+    public static File rtpTarget(Context ctx, int version)
+    {
+        return new File(new File(AppPaths.root(ctx), "RTP"), rtpName(version));
     }
 
     /** Remembered by the launcher so a custom mirror survives a restart. */

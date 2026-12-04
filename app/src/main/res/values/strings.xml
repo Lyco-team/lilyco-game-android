@@ -42,6 +42,14 @@
     <string name="download_game_url">Download address</string>
     <string name="downloading">Downloading %1$s…</string>
     <string name="download_failed">Download failed: %1$s</string>
+    <string name="download_rtp">Download the runtime package (%1$s)</string>
+    <string name="download_rtp_help">%1$s games reference sounds and pictures from Enterbrain\'s runtime package, which no game ships and no store sells separately any more. Without it the game stops the moment it plays a stock sound effect. This downloads about 130 MB into the app storage and is only needed once.</string>
+    <string name="download_rtp_short">Download it</string>
+    <string name="play_anyway">Play anyway</string>
+    <string name="rtp_missing">Runtime package missing</string>
+    <string name="rtp_missing_help">%1$s needs the RPG Maker runtime package (%2$s) and it is not on this device. The game starts but crashes as soon as it plays a stock sound effect.</string>
+    <string name="rtp_installed">Runtime package installed</string>
+    <string name="rtp_present">Runtime package present</string>
     <string name="download_cancelled">Download cancelled</string>
     <string name="downloaded">Downloaded %1$s</string>
     <string name="installing_download">Installing the downloaded game…</string>

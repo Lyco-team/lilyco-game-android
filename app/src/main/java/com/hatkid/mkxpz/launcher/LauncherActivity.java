@@ -584,6 +584,80 @@ public class LauncherActivity extends Activity
         importArchive(name, archive.length(), () -> new java.io.FileInputStream(archive));
     }
 
+    /**
+     * Downloads the RPG Maker runtime package into the app storage.
+     *
+     * <p>It lands in {@code files/RTP/<name>}, which is where
+     * {@link GameDownloader#rtpDir} looks after shared storage, so a package
+     * the player copied to {@code /sdcard/mkxp-z/RTP} still wins.
+     */
+    private void downloadRtp(final int version)
+    {
+        final String url = GameDownloader.rtpUrl(version);
+        if (url == null)
+            return;
+        final String name = GameDownloader.rtpName(version);
+        final File cache = new File(getCacheDir(), "rtp-download.zip");
+        //noinspection ResultOfMethodCallIgnored
+        cache.delete();
+
+        final Ui.Progress[] holder = new Ui.Progress[1];
+        final boolean[] cancelled = {false};
+        holder[0] = new Ui.Progress(this, getString(R.string.downloading, name),
+            () -> cancelled[0] = true);
+        holder[0].show();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        new Thread(() -> {
+            String error = null;
+            try {
+                GameDownloader.download(url, cache, new GameDownloader.Listener() {
+                    private long last;
+
+                    @Override public void progress(long done, long total) {
+                        long now = System.currentTimeMillis();
+                        if (now - last > 150) {
+                            last = now;
+                            runOnUiThread(() -> holder[0].update(name, done, total, 0, 0));
+                        }
+                    }
+
+                    @Override public boolean isCancelled() { return cancelled[0]; }
+                });
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            final String fError = error;
+            runOnUiThread(() -> {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                holder[0].dismiss();
+                if (cancelled[0]) {
+                    //noinspection ResultOfMethodCallIgnored
+                    cache.delete();
+                    Toast.makeText(this, R.string.download_cancelled, Toast.LENGTH_SHORT).show();
+                } else if (fError != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    cache.delete();
+                    Ui.error(this, getString(R.string.download_failed, fError));
+                } else {
+                    unpackRtp(cache, version);
+                }
+            });
+        }, "mkxpz-rtp").start();
+    }
+
+    private void unpackRtp(File archive, int version)
+    {
+        final File dest = GameDownloader.rtpTarget(this, version);
+        runImport(getString(R.string.extracting, GameDownloader.rtpName(version)), dest, (ops) ->
+            ZipUtil.extract(() -> new java.io.FileInputStream(archive), dest, new ZipUtil.Listener() {
+                @Override public void onEntry(String entry, long bytes) {}
+                @Override public boolean isCancelled() { return ops.isCancelled(); }
+            }));
+        //noinspection ResultOfMethodCallIgnored
+        archive.delete();
+    }
+
     private interface ImportJob
     {
         void run(FileOps ops) throws Exception;
@@ -827,6 +901,22 @@ public class LauncherActivity extends Activity
             Storage.request(this);
             return;
         }
+        if (g.rgssVersion >= 1 && GameDownloader.rtpUrl(g.rgssVersion) != null
+            && GameDownloader.rtpDir(this, g.rgssVersion) == null) {
+            final GameInfo game = g;
+            Ui.dialog(this).setTitle(R.string.rtp_missing)
+                .setMessage(getString(R.string.rtp_missing_help, g.title, GameDownloader.rtpName(g.rgssVersion)))
+                .setPositiveButton(R.string.download_rtp_short, (d, w) -> downloadRtp(game.rgssVersion))
+                .setNegativeButton(R.string.play_anyway, (d, w) -> startGame(game))
+                .show();
+            return;
+        }
+        startGame(g);
+    }
+
+    /** Starts the game activity; separated so the runtime package prompt can call it. */
+    private void startGame(GameInfo g)
+    {
         Intent i = new Intent(this, MainActivity.class);
         i.putExtra(MainActivity.EXTRA_GAME_PATH, g.dir.getAbsolutePath());
         i.putExtra(MainActivity.EXTRA_GAME_TITLE, g.title);
