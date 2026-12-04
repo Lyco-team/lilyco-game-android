@@ -23,6 +23,10 @@ Open the side drawer in a running game and pick **Trainer**:
 | 开关/变量 | write a switch or a variable |
 | 调试 | open the engine debug scene, evaluate Ruby, save to a slot, read a state report |
 
+The **Console** entry opens the full dashboard (below), which adds the
+recollection gallery: every entry's gating switch, the pictures it shows in
+order, and the seconds each one stays up with the BGM/BGS it plays.
+
 Recollection rooms are located the way RPG Maker games usually build them —
 map pages that gate a common event call behind a switch — so the trainer finds
 them in any game, not just one title.
@@ -32,6 +36,33 @@ The bridge speaks the same `request.json` / `reply.json` protocol as the
 launcher extracts `app/src/main/assets/bridge/*.rb` next to the game and appends
 them to `preloadScript`; `bootstrap.rb` then loads the rest on the first
 `Input.update`, which works on RGSS1, RGSS2 and RGSS3 alike.
+
+## The console on the phone
+
+The drawer also has **Console**, which opens the same dashboard the desktop
+build serves — scene, live screen, semantic actions, the trainer and the
+recollection gallery — rendered in a WebView inside the app. Nothing leaves the
+device: an HTTP server listens on `127.0.0.1:8429`, and every `/api/*` call
+needs the per-run bearer token the page receives through its
+`game-capability` meta tag.
+
+It is a dialog rather than a second activity on purpose. Starting another
+activity pauses the game, the SDL thread stops, and the Ruby bridge stops
+answering (`the game did not answer (is it paused?)`), so the console would be
+useless exactly when it is needed. A dialog keeps the game running.
+
+`/media/` serves pictures and audio straight from the game folder, and from the
+runtime package when the gallery asks for an `rtp/` path, so a game that ships
+without its RTP still shows its pictures. Only `Graphics`, `Audio` and `Movies`
+are reachable, and paths are canonicalised before use.
+
+Because the port is fixed, a desktop browser can reach the page too:
+
+```sh
+adb forward tcp:8429 tcp:8429
+# then read the token from the page the phone renders, or from the log below
+adb shell cat /data/data/com.hatkid.mkxpz/files/runtime/console.log
+```
 
 ## Installing a game without a file manager
 
