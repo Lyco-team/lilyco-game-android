@@ -106,6 +106,10 @@ The Android file picker grants access to the selected files without the
 all-files permission. The launcher validates the runtime ZIP in temporary
 storage before installing it and preserves any package already present.
 
+Use **+ → Kuake Studio downloads** to open the [Quark release mirror](https://pan.quark.cn/s/1b77f613924a).
+Download an Android game ZIP and select it in the game's ZIP picker. Desktop
+7z volumes need to be extracted together before importing their game folder.
+
 ## The console on the phone
 
 The drawer also has **Console**, which opens the same dashboard the desktop

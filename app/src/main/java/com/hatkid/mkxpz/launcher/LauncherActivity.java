@@ -2,6 +2,9 @@ package com.hatkid.mkxpz.launcher;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -217,6 +220,7 @@ public class LauncherActivity extends Activity
         mDrawer.addItem(R.drawable.ic_play, getString(R.string.games), this::refresh);
         mDrawer.addSection(getString(R.string.add_games));
         mDrawer.addItem(R.drawable.ic_archive, getString(R.string.download_game), this::downloadGame);
+        mDrawer.addItem(R.drawable.ic_archive, getString(R.string.kuake_downloads), this::openKuakeDownloads);
         if (Build.VERSION.SDK_INT >= 21)
             mDrawer.addItem(R.drawable.ic_folder, getString(R.string.import_folder_saf), this::pickFolder);
         mDrawer.addItem(R.drawable.ic_zip_import, getString(R.string.import_zip), this::pickZip);
@@ -354,6 +358,8 @@ public class LauncherActivity extends Activity
         final List<Runnable> actions = new ArrayList<>();
         labels.add(getString(R.string.download_game));
         actions.add(this::downloadGame);
+        labels.add(getString(R.string.kuake_downloads));
+        actions.add(this::openKuakeDownloads);
         if (Build.VERSION.SDK_INT >= 21) {
             labels.add(getString(R.string.import_folder_saf));
             actions.add(this::pickFolder);
@@ -542,6 +548,22 @@ public class LauncherActivity extends Activity
     }
 
     // ------------------------------------------------------------ Download
+
+    private void openKuakeDownloads()
+    {
+        String url = getString(R.string.kuake_download_url);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException error) {
+            Ui.dialog(this).setTitle(R.string.kuake_downloads).setMessage(url)
+                .setPositiveButton(R.string.copy, (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.kuake_downloads), url));
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        }
+    }
 
     /**
      * The one tap install: downloads the published game archive into the cache
