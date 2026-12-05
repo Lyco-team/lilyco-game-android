@@ -37,6 +37,44 @@ launcher extracts `app/src/main/assets/bridge/*.rb` next to the game and appends
 them to `preloadScript`; `bootstrap.rb` then loads the rest on the first
 `Input.update`, which works on RGSS1, RGSS2 and RGSS3 alike.
 
+## The kernel
+
+Game detection is not done in Java any more. The app ships
+`liblilyco_game.so` — the same kernel the desktop player uses — and loads it
+with `dlopen`, then talks to it through six C entry points:
+
+| export | what it answers |
+| --- | --- |
+| `lyco_abi_version` | which ABI the library speaks (this app drives 3) |
+| `lyco_game_probe` | RGSS generation of a folder, 0 when it is not a game |
+| `lyco_game_boot` | a JSON report: version, script table, archive, title |
+| `lyco_game_archive_count` | entry count of a `Game.rgss3a` |
+| `lyco_game_archive_extract` | unpacks an archive to a folder |
+| `lyco_game_last_error` | why the last call failed |
+
+`app/src/main/java/com/hatkid/mkxpz/bridge/Kernel.java` is the only Android
+specific part; `app/jni/kernel/kernel.c` is a thin JNI forwarder. The ABI is
+checked at load time, so a stale library is a logged message and the Java
+reader in `GameInfo` takes over, not a crash.
+
+The boot report carries `title_bytes` next to `title`: Chinese translations
+ship GBK `Game.ini` files and the kernel has no encoding tables, so it hands
+over the raw bytes and the app decodes them.
+
+After changing the kernel, rebuild and commit the libraries:
+
+```sh
+export ANDROID_HOME=$HOME/Android/Sdk
+tools/build-kernel.sh ../lilyco-game-portable
+```
+
+CI cannot reach the kernel repository, so `app/src/main/jniLibs` is committed.
+The launcher writes what it did to `files/kernel.log`; pull it with
+
+```sh
+adb shell run-as com.hatkid.mkxpz cat files/kernel.log
+```
+
 ## The runtime package
 
 Games reference sounds and pictures from Enterbrain's runtime package and do

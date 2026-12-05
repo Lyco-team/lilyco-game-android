@@ -24,10 +24,28 @@ public class GameInfo
     public boolean hasGameIni;
     public boolean incomplete;
 
+    /** Set once at startup; null when this build shipped without the kernel. */
+    private static com.hatkid.mkxpz.bridge.Kernel sKernel;
+
     private GameInfo(File dir, Source source)
     {
         this.dir = dir;
         this.source = source;
+    }
+
+    /** How many folders the kernel recognised, for the launcher's own diagnostics. */
+    private static int sByKernel;
+
+    /** Hands the kernel over so detection stops being Java guesswork. */
+    public static void useKernel(com.hatkid.mkxpz.bridge.Kernel kernel)
+    {
+        sKernel = kernel;
+        sByKernel = 0;
+    }
+
+    public static int detectedByKernel()
+    {
+        return sByKernel;
     }
 
     /** Stable identifier for per-game data (saves, settings...). */
@@ -54,6 +72,8 @@ public class GameInfo
     {
         if (dir == null || !dir.isDirectory())
             return false;
+        if (sKernel != null && sKernel.probe(dir) > 0)
+            return true;
         if (new File(dir, "Game.ini").isFile() || new File(dir, "mkxp.json").isFile())
             return true;
         if (new File(dir, "Game.rgssad").isFile() || new File(dir, "Game.rgss2a").isFile()
@@ -72,6 +92,12 @@ public class GameInfo
 
         GameInfo g = new GameInfo(dir, source);
         g.incomplete = new File(dir, ".mkxpz-importing").exists();
+
+        // The kernel reads the same files the original engine does, so prefer it:
+        // it knows the archive names, the script table and the encoding rules.
+        if (sKernel != null && g.fromKernel())
+            return g;
+
         File data = new File(dir, "Data");
 
         // Game.ini
@@ -121,6 +147,55 @@ public class GameInfo
             g.title = dir.getName();
 
         return g;
+    }
+
+    /**
+     * Fills the fields from the kernel's boot report.
+     *
+     * @return false when the kernel did not recognise the folder, so the caller
+     *         falls back to the Java reader
+     */
+    private boolean fromKernel()
+    {
+        String report = sKernel.boot(dir);
+        if (report == null)
+            return false;
+        try {
+            org.json.JSONObject json = new org.json.JSONObject(report);
+            int version = json.optInt("version", 0);
+            if (version < 1 || version > 3)
+                return false;
+            rgssVersion = version;
+            String decoded = com.hatkid.mkxpz.bridge.Kernel.title(report);
+            title = decoded == null ? "" : decoded.trim();
+            hasGameIni = new File(dir, "Game.ini").isFile();
+            // An empty scripts field means the scripts live in the archive, which
+            // mkxp-z reads on its own — leaving the override null is correct then.
+            String scripts = json.optString("scripts", "");
+            if (!scripts.isEmpty())
+                scriptsOverride = scripts;
+            if (title.isEmpty())
+                title = dir.getName();
+            detectOneShot();
+            sByKernel++;
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    /** OneShot has no Game.ini and keeps its scripts under a different name. */
+    private void detectOneShot()
+    {
+        File data = new File(dir, "Data");
+        if (!new File(data, "xScripts.rxdata").isFile())
+            return;
+        if (new File(dir, "oneshot.exe").isFile() || new File(dir, "Wallpaper").isDirectory()
+            || new File(dir, "_______.exe").isFile() || new File(dir, "steamshim.exe").isFile()) {
+            isOneShot = true;
+            scriptsOverride = "Data/xScripts.rxdata";
+            rgssVersion = 1;
+        }
     }
 
     private static int versionFromName(String scripts)

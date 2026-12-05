@@ -63,6 +63,7 @@ public class LauncherActivity extends Activity
     private static final int REQ_IMPORT_ZIP = 602;
     private static final int REQ_EXPORT_TREE = 603;
 
+    private com.hatkid.mkxpz.bridge.Kernel mKernel;
     private SideDrawer mDrawer;
     private ListView mList;
     private LinearLayout mEmpty;
@@ -77,6 +78,15 @@ public class LauncherActivity extends Activity
     protected void onCreate(Bundle savedInstanceState)
     {
         super.onCreate(savedInstanceState);
+        // Load the kernel before anything scans for games: detection, archives and
+        // the boot report all come from it, and the Java reader is only a fallback.
+        mKernel = com.hatkid.mkxpz.bridge.Kernel.load(this);
+        if (mKernel != null) {
+            GameInfo.useKernel(mKernel);
+            com.hatkid.mkxpz.bridge.Kernel.note(this, "kernel ready: " + mKernel.describe());
+        } else {
+            com.hatkid.mkxpz.bridge.Kernel.note(this, "falling back to the Java reader");
+        }
         buildUi();
         mBack = new BackHandler(this, () -> {
             if (mDrawer.isOpen()) {
@@ -101,6 +111,10 @@ public class LauncherActivity extends Activity
     protected void onDestroy()
     {
         mBack.unregister();
+        if (mKernel != null) {
+            mKernel.close();
+            mKernel = null;
+        }
         super.onDestroy();
     }
 
@@ -218,6 +232,9 @@ public class LauncherActivity extends Activity
         mPermissionCard.setVisibility(access ? View.GONE : View.VISIBLE);
         new Thread(() -> {
             List<GameInfo> found = GameLibrary.scan(this, access);
+            int byKernel = GameInfo.detectedByKernel();
+            com.hatkid.mkxpz.bridge.Kernel.note(this,
+                "scan found " + found.size() + " games, " + byKernel + " through the kernel");
             runOnUiThread(() -> {
                 mGames.clear();
                 mGames.addAll(found);

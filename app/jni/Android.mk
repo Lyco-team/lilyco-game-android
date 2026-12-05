@@ -16,5 +16,8 @@ include $(L_PATH)/libiconv.mk
 include $(L_PATH)/openssl.mk
 include $(L_PATH)/ruby.mk
 
+# Include the kernel shim
+include $(L_PATH)/kernel/Android.mk
+
 # Include main library
 include $(L_PATH)/mkxp-z.mk
