@@ -45,9 +45,13 @@
     <string name="download_rtp">Download the runtime package (%1$s)</string>
     <string name="download_rtp_help">%1$s games reference sounds and pictures from Enterbrain\'s runtime package, which no game ships and no store sells separately any more. Without it the game stops the moment it plays a stock sound effect. This downloads about 130 MB into the app storage and is only needed once.</string>
     <string name="download_rtp_short">Download it</string>
+    <string name="import_rtp">Import runtime package from ZIP</string>
+    <string name="import_rtp_short">Choose ZIP</string>
+    <string name="rtp_invalid_zip">Choose a runtime ZIP containing the Audio and Graphics folders for this RPG Maker version.</string>
+    <string name="rtp_target_exists">The %1$s runtime folder already exists. Use the file manager to inspect it before importing another copy.</string>
     <string name="play_anyway">Play anyway</string>
     <string name="rtp_missing">Runtime package missing</string>
-    <string name="rtp_missing_help">%1$s needs the RPG Maker runtime package (%2$s) and it is not on this device. The game starts but crashes as soon as it plays a stock sound effect.</string>
+    <string name="rtp_missing_help">If %1$s uses the %2$s runtime assets, install them before playing. You can choose a ZIP already on this device.</string>
     <string name="rtp_installed">Runtime package installed</string>
     <string name="rtp_present">Runtime package present</string>
     <string name="download_cancelled">Download cancelled</string>
@@ -116,7 +120,7 @@
     <string name="new_folder">New folder</string>
     <string name="no_app">No app can open this</string>
     <string name="no_document_picker">No document picker (Storage Access Framework) is available on this device</string>
-    <string name="no_games_help">Create the folder %1$s and copy your game there (from your PC), or tap below to pick the game folder or a ZIP with the system picker (SAF). Picked games are copied into the app storage.</string>
+    <string name="no_games_help">Choose a game folder or ZIP on this device. Imported games are stored inside the app. You can also play from the shared %1$s folder.</string>
     <string name="no_games_title">No games yet</string>
     <string name="not_a_game_message">No Game.ini or Data/Scripts file was found. Make sure you picked the folder that contains the game (the one with the Data and Graphics folders).</string>
     <string name="not_a_game_title">This doesn\'t look like a game</string>
