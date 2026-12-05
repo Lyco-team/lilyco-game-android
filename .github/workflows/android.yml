@@ -263,6 +263,22 @@ jobs:
             echo "tag=" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Read the Kuake Studio link from the Android resources
+        id: distribution
+        if: steps.tag.outputs.tag != ''
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          from urllib.parse import urlsplit
+          from xml.etree import ElementTree
+
+          resources = ElementTree.parse("app/src/main/res/values/distribution.xml")
+          url = resources.findtext(".//string[@name='kuake_download_url']")
+          parsed = urlsplit(url)
+          if parsed.scheme != "https" or parsed.netloc != "pan.quark.cn":
+              raise SystemExit("Expected a public HTTPS Quark share")
+          print(f"kuake_url={url}")
+          PY
+
       - name: Create GitHub Release
         if: steps.tag.outputs.tag != ''
         uses: softprops/action-gh-release@v2
@@ -275,13 +291,15 @@ jobs:
             在手机上直接玩 RPG Maker XP / VX / VX Ace 游戏，内置 Lilyco 桥接与修改器。
             Automated build from commit `${{ github.sha }}`.
 
+            [Kuake Studio 下载镜像（夸克网盘）](${{ steps.distribution.outputs.kuake_url }})
+
             * `*-arm64-v8a-*`: 64 位手机/平板，一般装这个
             * `*-universal-*`: 全部 ABI，不确定时用
             * `*-armeabi-v7a-*`, `*-x86_64-*`, `*-x86-*`: 单一 ABI，更小
 
             ### 用法
-            1. 把游戏目录（含 `Game.ini` 与 `Data/`）放到 `/sdcard/mkxp-z/<名字>`
-            2. 打开应用，点列表里的游戏
+            1. 在应用里点 **+ → 夸克网盘下载** 获取资源，再用 **Import game from ZIP** 导入安卓版 ZIP。
+            2. 安装所需的 RTP 后，从列表里启动游戏。引擎和存档都在手机上运行。
             3. 运行中从侧边抽屉打开 **Trainer**：解锁全部回想、改金钱/物品、写开关变量、执行 Ruby、打开调试菜单
 
             签名密钥与 Lilyco WebView 相同（SHA-256

@@ -72,6 +72,7 @@
     <string name="import_incomplete">Importación incompleta</string>
     <string name="import_incomplete_message">La importación de este juego se interrumpió. Elimínalo e impórtalo de nuevo.</string>
     <string name="import_zip">Importar juego desde ZIP</string>
+    <string name="kuake_downloads">Descargas de Kuake Studio</string>
     <string name="import_rtp">Importar recursos de ejecución desde ZIP</string>
     <string name="import_rtp_short">Elegir ZIP</string>
     <string name="rtp_invalid_zip">Elige un ZIP de recursos de esta versión de RPG Maker con las carpetas Audio y Graphics.</string>
