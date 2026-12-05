@@ -90,6 +90,22 @@ package already on the device wins over the download, so copying a full
 Only the files the game actually references are in the published archive, so
 it is 130 MB rather than the 197 MB of a full install.
 
+### Offline setup on Android
+
+1. Install Lilyco Game for Android and open the game library.
+2. Tap **+ → Import game from ZIP** or choose a local game folder. The app copies
+   the files into its own storage.
+3. If the game needs the RPG Maker runtime assets, tap **Choose ZIP** in the
+   missing-runtime prompt or use **+ → Import runtime package from ZIP** and
+   select XP, VX or VX Ace. Select a ZIP containing the `Audio` and `Graphics`
+   folders. Both direct ZIPs and ZIPs with one enclosing folder are supported.
+4. Open the game from the library. The engine, game files and saves stay on
+   Android. The in-game console uses the phone's own loopback address.
+
+The Android file picker grants access to the selected files without the
+all-files permission. The launcher validates the runtime ZIP in temporary
+storage before installing it and preserves any package already present.
+
 ## The console on the phone
 
 The drawer also has **Console**, which opens the same dashboard the desktop

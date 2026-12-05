@@ -62,6 +62,7 @@ public class LauncherActivity extends Activity
     private static final int REQ_IMPORT_TREE = 601;
     private static final int REQ_IMPORT_ZIP = 602;
     private static final int REQ_EXPORT_TREE = 603;
+    private static final int REQ_IMPORT_RTP = 604;
 
     private com.hatkid.mkxpz.bridge.Kernel mKernel;
     private SideDrawer mDrawer;
@@ -219,6 +220,7 @@ public class LauncherActivity extends Activity
         if (Build.VERSION.SDK_INT >= 21)
             mDrawer.addItem(R.drawable.ic_folder, getString(R.string.import_folder_saf), this::pickFolder);
         mDrawer.addItem(R.drawable.ic_zip_import, getString(R.string.import_zip), this::pickZip);
+        mDrawer.addItem(R.drawable.ic_zip_import, getString(R.string.import_rtp), this::chooseRtp);
         mDrawer.addItem(R.drawable.ic_storage, getString(R.string.use_traditional_folder), this::useTraditional);
         mDrawer.addSection(getString(R.string.tools));
         mDrawer.addItem(R.drawable.ic_folder, getString(R.string.file_manager), () -> openFileManager(null));
@@ -358,6 +360,8 @@ public class LauncherActivity extends Activity
         }
         labels.add(getString(R.string.import_zip));
         actions.add(this::pickZip);
+        labels.add(getString(R.string.import_rtp));
+        actions.add(this::chooseRtp);
         labels.add(getString(R.string.use_traditional_folder));
         actions.add(this::useTraditional);
 
@@ -383,6 +387,19 @@ public class LauncherActivity extends Activity
 
     private void pickZip()
     {
+        pickZip(REQ_IMPORT_ZIP);
+    }
+
+    private void chooseRtp()
+    {
+        String[] versions = { "RPG Maker XP", "RPG Maker VX", "RPG Maker VX Ace" };
+        Ui.dialog(this).setTitle(R.string.import_rtp)
+            .setItems(versions, (d, which) -> pickZip(REQ_IMPORT_RTP + which + 1))
+            .show();
+    }
+
+    private void pickZip(int request)
+    {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
@@ -390,7 +407,7 @@ public class LauncherActivity extends Activity
             "application/zip", "application/x-zip-compressed", "application/octet-stream"
         });
         try {
-            startActivityForResult(i, REQ_IMPORT_ZIP);
+            startActivityForResult(i, request);
         } catch (Exception e) {
             Ui.error(this, getString(R.string.no_document_picker));
         }
@@ -443,6 +460,8 @@ public class LauncherActivity extends Activity
             importTree(uri);
         } else if (requestCode == REQ_IMPORT_ZIP) {
             importZip(uri);
+        } else if (requestCode > REQ_IMPORT_RTP && requestCode <= REQ_IMPORT_RTP + 3) {
+            unpackRtp(() -> getContentResolver().openInputStream(uri), requestCode - REQ_IMPORT_RTP, null);
         } else if (requestCode == REQ_EXPORT_TREE && Build.VERSION.SDK_INT >= 21 && mPendingExport != null) {
             try {
                 getContentResolver().takePersistableUriPermission(uri,
@@ -657,27 +676,40 @@ public class LauncherActivity extends Activity
                     cache.delete();
                     Ui.error(this, getString(R.string.download_failed, fError));
                 } else {
-                    unpackRtp(cache, version);
+                    unpackRtp(() -> new java.io.FileInputStream(cache), version, cache);
                 }
             });
         }, "mkxpz-rtp").start();
     }
 
-    private void unpackRtp(final File archive, int version)
+    private void unpackRtp(ZipUtil.InputStreamFactory source, int version, File downloadedArchive)
     {
-        final File dest = GameDownloader.rtpTarget(this, version);
-        // The archive is removed inside the job: runImport returns before the
-        // extraction thread has read a single byte, so deleting it here would
-        // hand the extractor a file that no longer exists.
-        runImport(getString(R.string.extracting, GameDownloader.rtpName(version)), dest, (ops) -> {
+        File target = GameDownloader.rtpTarget(this, version);
+        File stage = new File(getCacheDir(), "rtp-" + java.util.UUID.randomUUID());
+        String name = GameDownloader.rtpName(version);
+        runImport(getString(R.string.extracting, name), stage, ops -> {
             try {
-                ZipUtil.extract(() -> new java.io.FileInputStream(archive), dest, new ZipUtil.Listener() {
+                if (target.exists())
+                    throw new java.io.IOException(getString(R.string.rtp_target_exists, name));
+                File extracted = new File(stage, "package");
+                ZipUtil.extract(source, extracted, new ZipUtil.Listener() {
                     @Override public void onEntry(String entry, long bytes) {}
                     @Override public boolean isCancelled() { return ops.isCancelled(); }
                 });
+                if (ops.isCancelled())
+                    throw new FileOps.CancelledException();
+                if (!new File(extracted, "Graphics").isDirectory()
+                    || !new File(extracted, "Audio").isDirectory()
+                    || GameInfo.looksLikeGame(extracted))
+                    throw new java.io.IOException(getString(R.string.rtp_invalid_zip));
+                if (!target.getParentFile().isDirectory() && !target.getParentFile().mkdirs())
+                    throw new java.io.IOException(getString(R.string.cannot_create, target.getParent()));
+                if (!extracted.renameTo(target))
+                    throw new java.io.IOException(getString(R.string.cannot_create, target.getAbsolutePath()));
             } finally {
-                //noinspection ResultOfMethodCallIgnored
-                archive.delete();
+                LocalEntry.deleteRecursive(stage);
+                if (downloadedArchive != null)
+                    downloadedArchive.delete();
             }
         }, false);
     }
@@ -945,6 +977,7 @@ public class LauncherActivity extends Activity
             Ui.dialog(this).setTitle(R.string.rtp_missing)
                 .setMessage(getString(R.string.rtp_missing_help, g.title, GameDownloader.rtpName(g.rgssVersion)))
                 .setPositiveButton(R.string.download_rtp_short, (d, w) -> downloadRtp(game.rgssVersion))
+                .setNeutralButton(R.string.import_rtp_short, (d, w) -> pickZip(REQ_IMPORT_RTP + game.rgssVersion))
                 .setNegativeButton(R.string.play_anyway, (d, w) -> startGame(game))
                 .show();
             return;
