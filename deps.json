@@ -18,7 +18,7 @@
       "note": "1.2 changed the build; test before allowing"
     },
     "libiconv": {
-      "version": "1.18",
+      "version": "1.19",
       "url": "https://ftp.gnu.org/pub/gnu/libiconv/",
       "tarball": "libiconv-{v}.tar.gz",
       "match": "^1\\.\\d+$"
@@ -67,7 +67,7 @@
       "match": "^v2\\.\\d+\\.\\d+$"
     },
     "openssl": {
-      "version": "openssl-3.5.9",
+      "version": "openssl-3.5.10",
       "repo": "https://github.com/openssl/openssl",
       "match": "^openssl-3\\.5\\.\\d+$",
       "note": "3.5 is the LTS branch"
@@ -86,11 +86,11 @@
       "note": "NDK r25c: newest NDK that still targets Android 4.4 (API 19). Not auto-updated while minSdk is 19."
     },
     "minSdk": 19,
-    "compileSdk": 37,
-    "targetSdk": 37,
-    "buildTools": "36.0.0",
-    "agp": "9.5.0",
-    "gradle": "9.9.1",
+    "compileSdk": 38,
+    "targetSdk": 38,
+    "buildTools": "38.0.0",
+    "agp": "9.5.3",
+    "gradle": "9.9.3",
     "jdk": "21"
   },
   "tools": {
