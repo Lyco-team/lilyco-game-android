@@ -10,7 +10,7 @@ android {
     namespace = 'com.hatkid.mkxpz'
 
     // Android 17 (API 37)
-    compileSdk = 37
+    compileSdk = 38
 
     // NDK r25c is the newest NDK that still targets Android 4.4 (API 19).
     // 16 KB page alignment is forced through linker flags (see jni/Application.mk).
@@ -20,7 +20,7 @@ android {
         applicationId = 'com.hatkid.mkxpz'
         // Android 4.4 KitKat (32-bit ABIs). 64-bit ABIs need Android 5.0+.
         minSdk = 19
-        targetSdk = 37
+        targetSdk = 38
         versionCode = 31
         versionName = '0.3.0'
 
